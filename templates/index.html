@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipo Companion & Smart Elder Care Portal</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 30px; background-color: #f3f4f6; text-align: center; }
+        .container { max-width: 700px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        button { color: white; border: none; padding: 12px 24px; font-size: 14px; border-radius: 6px; cursor: pointer; margin: 6px; font-weight: bold; }
+        .btn-blue { background-color: #007bff; }
+        .btn-green { background-color: #28a745; }
+        .btn-yellow { background-color: #ffc107; color: black; }
+        .btn-red { background-color: #dc3545; }
+        input[type="text"] { width: 75%; padding: 12px; font-size: 15px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; }
+        #chat-box { background: #f8f9fa; padding: 15px; border-radius: 6px; min-height: 120px; margin-bottom: 20px; text-align: left; white-space: pre-line; border-left: 5px solid #007bff; }
+        .alert-box { background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 6px; margin-top: 15px; display: none; border-left: 5px solid #dc3545; font-weight: bold; }
+        img { max-width: 100%; margin-top: 15px; border-radius: 6px; border: 3px solid #333; display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Pipo Care Dashboard</h2>
+    <div id="chat-box"><b>Pipo:</b> Online... Try typing 'pipo' or 'I need to take medicine'.</div>
+    <input type="text" id="user-input" placeholder="Type messages to Pipo here...">
+    <button class="btn-blue" onclick="sendText()">Send</button>
+    <br>
+    <button id="analyze-btn" class="btn-yellow" style="display: none;" onclick="analyzeMedicine()">Analyze Medicine Now</button>
+    <hr style="margin: 25px 0; border: 0; border-top: 1px solid #eee;">
+    <h3>Son/Daughter Remote Monitoring Node</h3>
+    <button class="btn-green" onclick="captureInstantPhoto()">Capture Instant Photo</button>
+    <button class="btn-red" onclick="checkFallDetection()">Trigger Fall Detection Test</button>
+    <div id="fall-alert" class="alert-box"></div>
+    <br>
+    <img id="photo-view" src="" alt="Remote Snapshot">
+</div>
+<script>
+    function sendText() {
+        let inputField = document.getElementById('user-input');
+        let text = inputField.value;
+        if(!text) return;
+        fetch('/ask_pipo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: text })
+        })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('chat-box').innerHTML = `<b>User:</b> ${text}\n\n<b>Pipo:</b> ${data.reply}`;
+            if(data.action === "camera_prompt") {
+                document.getElementById('analyze-btn').style.display = 'inline-block';
+            }
+            inputField.value = '';
+        });
+    }
+    function captureInstantPhoto() {
+        document.getElementById('chat-box').innerText = "Fetching camera feed snapshot...";
+        fetch('/capture_photo', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if(data.success) {
+                let img = document.getElementById('photo-view');
+                img.src = data.image_url;
+                img.style.display = 'inline-block';
+                document.getElementById('chat-box').innerText = "Snapshot updated successfully.";
+            }
+        });
+    }
+    function analyzeMedicine() {
+        document.getElementById('chat-box').innerText = "Analyzing medication package with Gemini API...";
+        fetch('/analyze_medicine', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('chat-box').innerHTML = `<b>Pipo Medical Analysis:</b>\n${data.reply}`;
+        });
+    }
+    function checkFallDetection() {
+        let alertDiv = document.getElementById('fall-alert');
+        alertDiv.style.display = "block";
+        alertDiv.style.backgroundColor = "#fff3cd";
+        alertDiv.style.color = "#856404";
+        alertDiv.innerText = "Scanning camera feed for emergency values...";
+        fetch('/detect_fall', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === "FALL_DETECTED") {
+                alertDiv.style.backgroundColor = "#f8d7da";
+                alertDiv.style.color = "#721c24";
+                alertDiv.innerHTML = `⚠️ ${data.message}`;
+                let img = document.getElementById('photo-view');
+                img.src = data.image_url + "?t=" + new Date().getTime();
+                img.style.display = 'inline-block';
+            } else {
+                alertDiv.style.backgroundColor = "#d4edda";
+                alertDiv.style.color = "#155724";
+                alertDiv.innerText = data.message;
+            }
+        });
+    }
+</script>
+</body>
+</html>
